@@ -159,14 +159,7 @@ def generate_monthly_content(company: dict) -> list[dict]:
     # Use streaming to handle the large output without timeout
     with client.messages.stream(
         model="claude-opus-4-6",
-        max_tokens=8192,
-        thinking={"type": "adaptive"},
-        output_config={
-            "format": {
-                "type": "json_schema",
-                "schema": CONTENT_SCHEMA,
-            }
-        },
+        max_tokens=16000,
         messages=[{"role": "user", "content": prompt}],
     ) as stream:
         final = stream.get_final_message()
@@ -178,7 +171,14 @@ def generate_monthly_content(company: dict) -> list[dict]:
     if not text_block:
         raise ValueError("Claude did not return a text block with posts.")
 
-    data = json.loads(text_block.text)
+    raw = text_block.text.strip()
+    # Strip markdown code fences if present
+    if raw.startswith("```"):
+        raw = raw.split("```")[1]
+        if raw.startswith("json"):
+            raw = raw[4:]
+        raw = raw.strip()
+    data = json.loads(raw)
     posts = data.get("posts", [])
 
     print(f"  ✓ Generated {len(posts)} posts successfully.")
